@@ -205,6 +205,8 @@ class TestSshdPortPropagation:
         monkeypatch.setenv('SSHD_CONFIG', str(config))
         monkeypatch.setenv('SSHD_PID_FILE', str(pid_file))
         monkeypatch.setenv('SKYPILOT_HOST_NETWORK', '1')
+        # The not-listening case waits out the whole deadline.
+        monkeypatch.setenv('SKYPILOT_SSHD_LISTEN_TIMEOUT', '2')
         monkeypatch.setattr(instance_setup, '_HOST_NETWORK_PROBE_TARGET',
                             '"$SSHD_CONFIG.probe"')
         monkeypatch.setattr(constants, 'SKY_PYTHON_CMD', 'true')
