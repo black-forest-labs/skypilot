@@ -323,10 +323,20 @@ def _host_network_probe_cmd(mode: str) -> str:
         '_ "$SKYPILOT_SSHD_PORT"; then '
         'echo "Error: failed to restart sshd on port $SKYPILOT_SSHD_PORT" >&2; '
         'exit 1; fi; '
+        # Wait for the rebound sshd to accept. Each attempt has its own 1 s
+        # bound and dials 127.0.0.1 and ::1 by address: one connect() that
+        # hangs must not use up the whole wait, as it did with a single 5 s
+        # `until` loop on "localhost" (vl, 2026-12-08: about 30% of
+        # hostNetwork pods failed while sshd listened on 0.0.0.0 and ::).
         'if ! BASH_ENV=/dev/null '
-        'timeout 5 bash -c \'until : <"/dev/tcp/localhost/$1"; do '
-        'sleep 0.1; done\' _ "$SKYPILOT_SSHD_PORT" 2>/dev/null; then '
+        'timeout "${SKYPILOT_SSHD_LISTEN_TIMEOUT:-30}" bash -c \''
+        'while :; do for h in 127.0.0.1 ::1; do '
+        'timeout 1 bash -c ": </dev/tcp/$h/$1" 2>/dev/null && exit 0; '
+        'done; sleep 0.2; done\' _ "$SKYPILOT_SSHD_PORT"; then '
         'echo "Error: sshd is not listening on port $SKYPILOT_SSHD_PORT" >&2; '
+        '{ ss -ltn 2>/dev/null || cat /proc/net/tcp /proc/net/tcp6; } '
+        '2>/dev/null | grep -i -e ":$SKYPILOT_SSHD_PORT " '
+        '-e ":$(printf %04X "$SKYPILOT_SSHD_PORT") " >&2; '
         'exit 1; fi; '
         'fi; '
         'fi; ')
